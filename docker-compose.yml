@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: vet_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER:     ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB:       ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./dump/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vet -d vetdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20          
+      start_period: 30s    # ждёт 30с перед первой проверкой
+
+  bot:
+    build: .
+    container_name: vet_bot
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BOT_TOKEN:    ${BOT_TOKEN}
+      DATABASE_URL: ${DATABASE_URL}
+    env_file:
+      - .env
+
+volumes:
+  postgres_data:
